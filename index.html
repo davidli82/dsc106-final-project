@@ -3,39 +3,85 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Explore when global warming projections diverge across three CMIP6 pathways.">
-  <title>How Far Apart Do Our Climate Futures Get?</title>
+  <meta name="description" content="See how global warming makes extreme heat more common, and compare warming projections from 40 climate models across three emissions pathways.">
+  <title>How Common Will Extreme Heat Become?</title>
   <link rel="stylesheet" href="./styles.css">
   <script defer src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
   <script defer src="./prototype.js"></script>
 </head>
 <body>
-  <header class="site-header">
-    <div class="wrapper header-inner">
-      <span class="wordmark">Climate futures</span>
-    </div>
-  </header>
-
   <main class="wrapper">
     <section class="intro" aria-labelledby="title">
-      <h1 id="title">How far apart do our climate futures get?</h1>
       <div class="intro-copy">
-        <p>Three climate pathways start with similar warming projections in 2021–2030. Follow the same 40 climate models through the century to see when those futures separate.</p>
+        <h1 id="title">How common will <em>extreme heat</em> become?</h1>
+        <p>Heat that was once rare could become an almost yearly event. Follow the same 40 climate models through three emissions pathways to see how much warmer the world could get.</p>
         <p class="byline">David Li, Austin Flippo, and Ryan Namdar</p>
+      </div>
+      <aside class="intro-example" aria-labelledby="heat-example-title">
+        <h2 id="heat-example-title">Example of a local heat cutoff</h2>
+        <p class="intro-temperature">100°F <span>≈ 38°C</span></p>
+        <p>If a place topped 100°F about once a decade in 1850–1900, a hotter day there would count.</p>
+      </aside>
+    </section>
+
+    <section class="heat-context" aria-labelledby="heat-title">
+      <div>
+        <h2 id="heat-title">When rare heat becomes routine</h2>
+        <p>Picture your area’s hottest day of the year. In the 1850–1900 climate, the IPCC’s heat threshold was high enough to be exceeded in about one year out of ten. The temperature that qualifies depends on where you live.</p>
+        <p>As the global average rises, that same local threshold is crossed more often.</p>
+      </div>
+      <figure class="heat-figure" id="heat-frequency">
+        <figcaption>
+          <h3>How often does that heat return?</h3>
+          <p>Years out of 10 that exceed the local threshold, summarized across land</p>
+        </figcaption>
+        <dl class="heat-rows">
+          <div class="heat-row">
+            <dt>1850–1900 baseline</dt>
+            <dd><span class="heat-icons" aria-hidden="true"></span><strong class="heat-value">1</strong></dd>
+          </div>
+          <div class="heat-row">
+            <dt>2°C of global warming</dt>
+            <dd><span class="heat-icons" aria-hidden="true"></span><strong class="heat-value">5.6</strong></dd>
+          </div>
+          <div class="heat-row">
+            <dt>4°C of global warming</dt>
+            <dd><span class="heat-icons" aria-hidden="true"></span><strong class="heat-value">9.4</strong></dd>
+          </div>
+        </dl>
+        <p class="heat-source">IPCC projections at each warming level. <a href="https://www.ipcc.ch/report/ar6/wg1/downloads/report/IPCC_AR6_WGI_SPM_final.pdf#page=22">Figure SPM.6</a></p>
+      </figure>
+    </section>
+
+    <section class="story" id="story" aria-label="How emissions pathways change model projections" hidden>
+      <figure class="story-figure">
+        <figcaption>
+          <span class="story-period" id="story-period"></span>
+          <h2>Three futures, 40 models each</h2>
+          <p>Each row shows the same 40 models. A dot’s position shows its ten-year average warming relative to 1850–1900. Orange dashes mark the <a href="#heat-frequency">2°C and 4°C benchmarks</a>.</p>
+        </figcaption>
+        <div id="model-strips"></div>
+        <a href="#explore">Explore all eight decades</a>
+      </figure>
+      <div class="story-steps">
+        <article data-decade="0"><h3>A shared starting point</h3><p>In 2021–2030, the median sits near 1.5°C on all three pathways. Scroll to see whether their ranges still overlap by the end of the century.</p></article>
+        <article data-decade="3"><h3>The medians start to separate</h3><p>By 2051–2060, the high-emissions median is 2.83°C and the low-emissions median is 1.99°C. Individual projections still overlap across those pathways.</p></article>
+        <article data-decade="6"><h3>Two dots meet at 3.01°C</h3><p>Watch the marked dots. The warmest low-emissions model and the coolest high-emissions model now land at exactly the same temperature in the dataset.</p></article>
+        <article data-decade="7"><h3>A gap opens</h3><p>The marked dots pull apart. Even the coolest high-emissions result is now 0.37°C warmer than the warmest low-emissions result. Along the intermediate pathway, models still fall on both sides of 3°C.</p></article>
       </div>
     </section>
 
     <section id="explore" class="explore" aria-labelledby="explore-title">
       <div class="section-intro">
-        <h2 id="explore-title">When do the pathways diverge?</h2>
-        <p>Move from the first decade to the last. Which pathway comes closest to an even split over 3°C?</p>
+        <h2 id="explore-title">How many models reach the threshold?</h2>
+        <p>Compare how many models reach the 2°C and 4°C warming levels from the <a href="#heat-frequency">extreme-heat chart</a>.</p>
       </div>
 
       <div class="explorer" id="explorer" hidden>
         <div class="chart-area">
           <div class="chart-heading">
             <h3>Median global warming</h3>
-            <p>°C above each model’s 1850–1900 average</p>
+            <p>Each line shows the median of 40 projections, in °C above each model’s 1850–1900 average.</p>
           </div>
           <div id="chart" class="chart"></div>
         </div>
@@ -53,14 +99,14 @@
           <fieldset class="threshold">
             <legend>Warming threshold</legend>
             <div class="threshold-options">
-              <label><input name="threshold" type="radio" value="2"><span>2°C</span></label>
-              <label><input name="threshold" type="radio" value="3" checked><span>3°C</span></label>
+              <label><input name="threshold" type="radio" value="2" checked><span>2°C</span></label>
+              <label><input name="threshold" type="radio" value="4"><span>4°C</span></label>
             </div>
           </fieldset>
         </div>
 
         <section class="results" aria-labelledby="results-title">
-          <h3 id="results-title">Models averaging at least <span id="threshold-label">3°C</span></h3>
+          <h3 id="results-title">Models averaging at least <span id="threshold-label">2°C</span></h3>
           <div id="results" class="result-grid"></div>
           <p id="summary" class="sr-only" aria-live="polite"></p>
         </section>
@@ -70,8 +116,8 @@
     </section>
 
     <section class="takeaway" aria-labelledby="takeaway-title">
-      <h2 id="takeaway-title">By the last decade, the models tell three different stories.</h2>
-      <p>In 2091–2100, none of the 40 models average at least 3°C of warming under SSP1-2.6. Under SSP5-8.5, all 40 do. SSP2-4.5 is closest to an even split, with 22 models at or above 3°C and 18 below it.</p>
+      <h2 id="takeaway-title">Lower emissions mean less exposure to extreme heat.</h2>
+      <p>In 2091–2100, the low-emissions pathway has a median warming of 2.0°C. Under high emissions it reaches 5.2°C. Every high-emissions projection is warmer than every low-emissions projection in this group. That difference matters because historically rare heat becomes more frequent as global temperature rises.</p>
     </section>
 
     <section id="methods" class="text-section" aria-labelledby="methods-title">
@@ -80,16 +126,6 @@
         <p>We use global mean near-surface air temperature from CMIP6, compiled by Mathias Hauser at ETH Zurich. Each value is an average over the selected ten years, expressed in degrees Celsius above that model’s 1850–1900 historical average. SSP1-2.6, SSP2-4.5, and SSP5-8.5 describe low, intermediate, and high emissions pathways.</p>
         <p>We weight the 40 models equally and use one simulation per model for each pathway. The same models appear in every comparison. Counts describe this group of models under the specified pathways. The project CSV is a filtered and reformatted subset of the source.</p>
         <p><a href="https://github.com/mathause/cmip_temperatures/blob/937855de91e2f05f7b4c7f2b4a6208f811076cd4/temperatures/cmip6/csv/cmip6_temperatures_one_ens_1850_1900.csv">Source CSV</a> · <a href="https://doi.org/10.5281/zenodo.5532894">Archive citation</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></p>
-      </div>
-    </section>
-
-    <section id="writeup" class="text-section" aria-labelledby="writeup-title">
-      <h2 id="writeup-title">Prototype writeup</h2>
-      <div>
-        <h3>What have we done so far?</h3>
-        <p>We made six exploratory plots to compare projected warming across three CMIP6 pathways. We matched 40 models across the pathways and plotted their median warming for eight decades in D3. The decade slider highlights a period and updates the median and model count for each pathway. Readers can switch between 2°C and 3°C to see how threshold counts change for the same decade.</p>
-        <h3>What will be the most challenging part to design and why?</h3>
-        <p>The hardest part will be showing how much models disagree within a pathway while keeping the three pathways easy to compare. The median line gives each pathway a clear trajectory, but it leaves the distribution of individual model values out of view. For example, the last-decade SSP2-4.5 median is about 3.1°C, and 18 of the 40 models still average below 3°C. We want to test whether highlighting the same model across all three pathways lets readers explore that spread without obscuring the median trends.</p>
       </div>
     </section>
   </main>

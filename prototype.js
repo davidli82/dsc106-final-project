@@ -1,7 +1,7 @@
 const pathways = [
-  { id: "SSP1-2.6", className: "low", dash: null },
-  { id: "SSP2-4.5", className: "middle", dash: "7 4" },
-  { id: "SSP5-8.5", className: "high", dash: "2 4" },
+  { id: "SSP1-2.6", className: "low", label: "Low emissions", dash: null },
+  { id: "SSP2-4.5", className: "middle", label: "Intermediate emissions", dash: "7 4" },
+  { id: "SSP5-8.5", className: "high", label: "High emissions", dash: "2 4" },
 ];
 const chart = document.querySelector("#chart");
 const decade = document.querySelector("#decade");
@@ -99,7 +99,7 @@ function updateResults(series, periodIndex, threshold) {
     .data(results, (result) => result.id).join(
       (enter) => {
         const card = enter.append("div").attr("class", (result) => `result-card ${result.className}`);
-        card.append("h4").text((result) => result.id);
+        card.append("h4").text((result) => result.label + " (" + result.id + ")");
         const count = card.append("p").attr("class", "result-count");
         count.append("span").attr("class", "result-value");
         count.append("span").attr("class", "result-total");
@@ -111,6 +111,98 @@ function updateResults(series, periodIndex, threshold) {
   cards.select(".result-total").text((result) => ` of ${result.total}`);
   cards.select(".result-median").text((result) => `${result.median}°C median`);
   return results;
+}
+
+function startStory(rows, decades) {
+  const story = document.querySelector("#story");
+  const strips = document.querySelector("#model-strips");
+  const steps = [...story.querySelectorAll("[data-decade]")];
+  const byPeriod = d3.group(rows, row => row.period, row => row.pathway);
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const svg = d3.select(strips).append("svg").attr("role", "img");
+  story.hidden = false;
+
+  const cutoffs = [2, 4];
+  const cutoffLines = svg.append("g").attr("class", "story-cutoffs").attr("aria-hidden", "true")
+    .selectAll("line").data(cutoffs).join("line").attr("y1", 27).attr("y2", 175);
+  const plot = svg.append("g");
+  const axis = svg.append("g");
+  const guides = plot.append("g").attr("aria-hidden", "true");
+  const groups = plot.selectAll(".story-pathway").data(pathways).join("g").attr("class", "story-pathway");
+  groups.append("line").attr("stroke", "var(--border)");
+  groups.append("text").text(pathway => pathway.label);
+  let active = -1;
+  let lastWidth = 0;
+
+  function render() {
+    const mobile = matchMedia("(max-width: 44rem)").matches;
+    const figure = story.querySelector("figure").getBoundingClientRect();
+    const trigger = mobile && innerHeight > 490
+      ? (Math.max(0, figure.bottom) + innerHeight) / 2 : innerHeight * 0.54;
+    let next = 0;
+    steps.forEach((step, i) => {
+      if (step.getBoundingClientRect().top <= trigger) next = i;
+    });
+    const width = strips.clientWidth;
+    if (!width || (next === active && lastWidth === width)) return;
+    const animate = active >= 0 && width === lastWidth && !reducedMotion.matches;
+    active = next;
+    lastWidth = width;
+    const period = decades[Number(steps[next].dataset.decade)];
+    document.querySelector("#story-period").textContent = formatPeriod(period);
+    steps.forEach((step, i) => step.classList.toggle("current", i === next));
+    svg.attr("viewBox", `0 0 ${width} 200`)
+      .attr("aria-label", `Warming by emissions pathway in ${formatPeriod(period)}. Cutoff lines mark 2°C and 4°C. ${steps[next].querySelector("p").textContent}`);
+    const x = d3.scaleLinear([0, 8], [16, width - 16]);
+    cutoffLines.attr("x1", x).attr("x2", x);
+    axis.attr("transform", "translate(0,175)").call(
+      d3.axisBottom(x).offset(0).tickValues([0, 2, 4, 6, 8]).tickFormat(value => `${value}°C`)
+    );
+    axis.selectAll(".tick").classed("story-cutoff-tick", value => cutoffs.includes(value));
+    const snapshot = byPeriod.get(period);
+    const boundaries = next < 2 ? [] : [...new Set([
+      d3.max(snapshot.get(pathways[0].id), d => d.warming),
+      d3.min(snapshot.get(pathways[2].id), d => d.warming),
+    ])];
+    guides.selectAll("line").data(boundaries).join("line")
+      .attr("x1", x).attr("x2", x).attr("y1", 31).attr("y2", 161)
+      .attr("stroke", "#648078").attr("stroke-dasharray", "2 4");
+    groups.each(function(pathway, index) {
+      const group = d3.select(this);
+      const middle = 40 + index * 55;
+      group.select("text").attr("x", 0).attr("y", middle - 20);
+      group.select("line").attr("x1", x(0)).attr("x2", x(8)).attr("y1", middle).attr("y2", middle);
+      const models = d3.sort(byPeriod.get(period).get(pathway.id), d => d.warming, d => d.model);
+      const radius = width < 380 ? 2 : 2.7;
+      // Stack nearby temperatures vertically while preserving their exact x positions.
+      const placed = [];
+      for (const model of models) {
+        const cx = x(model.warming);
+        let lane = 0;
+        let cy = middle;
+        while (placed.some(dot => Math.hypot(cx - dot.cx, cy - dot.cy) < radius * 2 + 0.3)) {
+          lane++;
+          cy = middle + Math.ceil(lane / 2) * (lane % 2 ? -1 : 1) * (radius * 2 + 0.4);
+        }
+        placed.push({ ...model, cx, cy });
+      }
+      const extreme = index === 0 ? models.at(-1) : index === 2 ? models[0] : null;
+      const marked = d => next >= 2 && d.model === extreme?.model;
+      const dots = group.selectAll("circle").data(placed, d => d.model).join("circle")
+        .attr("fill", `var(--${pathway.className})`)
+        .attr("stroke", d => marked(d) ? "var(--ink)" : "none")
+        .attr("stroke-width", 1.6).attr("r", d => marked(d) ? 4.5 : radius);
+      dots.filter(marked).raise();
+      dots.interrupt();
+      const moving = animate ? dots.transition().duration(650).ease(d3.easeCubicInOut) : dots;
+      moving.attr("cx", d => d.cx).attr("cy", d => d.cy);
+    });
+  }
+
+  render();
+  window.addEventListener("scroll", render, { passive: true });
+  window.addEventListener("resize", render);
+  new ResizeObserver(render).observe(strips);
 }
 
 async function start() {
@@ -152,6 +244,7 @@ async function start() {
       renderChart();
     }
 
+    startStory(rows, decades);
     explorer.hidden = false;
     update();
     status.hidden = true;
@@ -165,4 +258,18 @@ async function start() {
   }
 }
 
+function renderHeatPictograms() {
+  for (const row of document.querySelectorAll(".heat-row")) {
+    const frequency = Number(row.querySelector(".heat-value").textContent);
+    const icons = row.querySelector(".heat-icons");
+    for (let year = 0; year < 10; year++) {
+      const sun = document.createElement("span");
+      const fill = Math.max(0, Math.min(1, frequency - year));
+      sun.style.setProperty("--fill", `${Math.round(fill * 100)}%`);
+      icons.append(sun);
+    }
+  }
+}
+
+renderHeatPictograms();
 start();
