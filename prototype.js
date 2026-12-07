@@ -28,10 +28,10 @@ function summarize(rows) {
   return { decades, series };
 }
 
-function drawChart(width, decades, series, selected, threshold) {
+function drawChart(width, decades, series, selected, threshold, onSelectDecade) {
   const compact = width < 540;
   const height = compact ? 255 : 285;
-  const left = 28;
+  const left = 36;
   const right = width - 84;
   const top = 16;
   const bottom = height - 47;
@@ -55,7 +55,7 @@ function drawChart(width, decades, series, selected, threshold) {
     .call(d3.axisLeft(y).tickValues(d3.range(0, 7)).tickSize(left - right).tickFormat(""))
     .call((group) => group.select(".domain").remove());
   svg.append("g").attr("class", "axis").attr("transform", `translate(${left},0)`)
-    .call(d3.axisLeft(y).tickValues(d3.range(0, 7)).tickFormat(d3.format("d")).tickSize(0).tickPadding(7))
+    .call(d3.axisLeft(y).tickValues(d3.range(0, 7)).tickFormat((value) => `${value}°C`).tickSize(0).tickPadding(7))
     .call((group) => group.select(".domain").remove());
 
   const ticks = compact ? [decades[0], decades[3], decades.at(-1)] : decades;
@@ -68,6 +68,9 @@ function drawChart(width, decades, series, selected, threshold) {
     .attr("x1", selectedX).attr("x2", selectedX).attr("y1", top).attr("y2", bottom);
   svg.append("line").attr("class", "threshold-line")
     .attr("x1", left).attr("x2", right).attr("y1", y(threshold)).attr("y2", y(threshold));
+  svg.append("text").attr("class", "threshold-label")
+    .attr("x", left + 6).attr("y", y(threshold) - 6)
+    .text(`${threshold}°C threshold`);
 
   const line = d3.line().x((point) => x(point.period)).y((point) => y(point.median));
   const paths = svg.selectAll(".pathway").data(series).join("g").attr("class", "pathway")
@@ -82,6 +85,18 @@ function drawChart(width, decades, series, selected, threshold) {
   paths.append("text").attr("class", "direct-label").attr("x", right + 8)
     .attr("y", (pathway) => y(pathway.values.at(-1).median)).attr("dy", ".32em")
     .style("fill", "currentColor").text((pathway) => pathway.id);
+
+  const stepWidth = x.step() || (right - left);
+  svg.selectAll(".chart-hit").data(decades).join("rect").attr("class", "chart-hit")
+    .attr("x", (period, index) => (index === 0 ? left : x(period) - stepWidth / 2))
+    .attr("y", top)
+    .attr("width", (period, index) => {
+      const start = index === 0 ? left : x(period) - stepWidth / 2;
+      const end = index === decades.length - 1 ? right + 24 : x(period) + stepWidth / 2;
+      return Math.max(0, end - start);
+    })
+    .attr("height", bottom - top + 24)
+    .on("click", (_, period) => onSelectDecade(decades.indexOf(period)));
 }
 
 function updateResults(series, periodIndex, threshold) {
@@ -116,29 +131,68 @@ function updateResults(series, periodIndex, threshold) {
 function startStory(rows, decades) {
   const story = document.querySelector("#story");
   const strips = document.querySelector("#model-strips");
+  const inspect = document.querySelector("#story-inspect");
   const steps = [...story.querySelectorAll("[data-decade]")];
   const byPeriod = d3.group(rows, row => row.period, row => row.pathway);
+  const byPeriodModel = d3.group(rows, row => row.period, row => row.model);
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const svg = d3.select(strips).append("svg").attr("role", "img");
   story.hidden = false;
 
   const cutoffs = [2, 4];
   const cutoffLines = svg.append("g").attr("class", "story-cutoffs").attr("aria-hidden", "true")
-    .selectAll("line").data(cutoffs).join("line").attr("y1", 27).attr("y2", 175);
+    .selectAll("line").data(cutoffs).join("line").attr("y1", 26).attr("y2", 204);
   const plot = svg.append("g");
   const axis = svg.append("g");
   const guides = plot.append("g").attr("aria-hidden", "true");
+  const annotations = plot.append("g").attr("class", "story-annotations").attr("aria-hidden", "true");
   const groups = plot.selectAll(".story-pathway").data(pathways).join("g").attr("class", "story-pathway");
   groups.append("line").attr("stroke", "var(--border)");
   groups.append("text").text(pathway => pathway.label);
   let active = -1;
+  let activePeriod = decades[0];
   let lastWidth = 0;
+  let hoveredModel = null;
+  let pinnedModel = null;
+  const defaultInspect = "Hover or tap any dot to trace one model across all three pathways.";
+
+  function updateInspection() {
+    const selectedModel = hoveredModel ?? pinnedModel;
+    strips.classList.toggle("is-inspecting", Boolean(selectedModel));
+    const allDots = plot.selectAll("circle");
+    allDots.classed("is-selected", d => d.model === selectedModel);
+    if (selectedModel) {
+      allDots.filter(d => d.model === selectedModel).raise();
+      const entries = byPeriodModel.get(activePeriod)?.get(selectedModel) ?? [];
+      const byPath = new Map(entries.map(d => [d.pathway, d.warming]));
+      const low = byPath.get("SSP1-2.6")?.toFixed(2);
+      const mid = byPath.get("SSP2-4.5")?.toFixed(2);
+      const high = byPath.get("SSP5-8.5")?.toFixed(2);
+      inspect.textContent = `${selectedModel} (${formatPeriod(activePeriod)}): Low ${low}°C · Intermediate ${mid}°C · High ${high}°C`;
+    } else {
+      inspect.textContent = defaultInspect;
+    }
+  }
+
+  story.querySelector(".story-figure").addEventListener("click", (event) => {
+    if (!event.target.closest(".story-dot") && (pinnedModel || hoveredModel)) {
+      pinnedModel = null;
+      hoveredModel = null;
+      updateInspection();
+    }
+  });
+  strips.addEventListener("pointerleave", () => {
+    if (hoveredModel) {
+      hoveredModel = null;
+      updateInspection();
+    }
+  });
 
   function render() {
     const mobile = matchMedia("(max-width: 44rem)").matches;
     const figure = story.querySelector("figure").getBoundingClientRect();
     const trigger = mobile && innerHeight > 490
-      ? (Math.max(0, figure.bottom) + innerHeight) / 2 : innerHeight * 0.54;
+      ? Math.min(innerHeight - 80, Math.max(0, figure.bottom) + 120) : innerHeight * 0.54;
     let next = 0;
     steps.forEach((step, i) => {
       if (step.getBoundingClientRect().top <= trigger) next = i;
@@ -149,54 +203,83 @@ function startStory(rows, decades) {
     active = next;
     lastWidth = width;
     const period = decades[Number(steps[next].dataset.decade)];
+    activePeriod = period;
     document.querySelector("#story-period").textContent = formatPeriod(period);
     steps.forEach((step, i) => step.classList.toggle("current", i === next));
-    svg.attr("viewBox", `0 0 ${width} 200`)
+    svg.attr("viewBox", `0 0 ${width} 232`)
       .attr("aria-label", `Warming by emissions pathway in ${formatPeriod(period)}. Cutoff lines mark 2°C and 4°C. ${steps[next].querySelector("p").textContent}`);
     const x = d3.scaleLinear([0, 8], [16, width - 16]);
     cutoffLines.attr("x1", x).attr("x2", x);
-    axis.attr("transform", "translate(0,175)").call(
+    axis.attr("transform", "translate(0,204)").call(
       d3.axisBottom(x).offset(0).tickValues([0, 2, 4, 6, 8]).tickFormat(value => `${value}°C`)
     );
     axis.selectAll(".tick").classed("story-cutoff-tick", value => cutoffs.includes(value));
     const snapshot = byPeriod.get(period);
-    const boundaries = next < 2 ? [] : [...new Set([
-      d3.max(snapshot.get(pathways[0].id), d => d.warming),
-      d3.min(snapshot.get(pathways[2].id), d => d.warming),
-    ])];
+    const lowMax = d3.max(snapshot.get(pathways[0].id), d => d.warming);
+    const highMin = d3.min(snapshot.get(pathways[2].id), d => d.warming);
+    const boundaries = next < 2 ? [] : [...new Set([lowMax, highMin])];
     guides.selectAll("line").data(boundaries).join("line")
-      .attr("x1", x).attr("x2", x).attr("y1", 31).attr("y2", 161)
+      .attr("x1", x).attr("x2", x).attr("y1", 26).attr("y2", 194)
       .attr("stroke", "#648078").attr("stroke-dasharray", "2 4");
+    const noteData = next === 2
+      ? [{ x: x(lowMax), text: `${lowMax.toFixed(2)}°C` }]
+      : next === 3
+        ? [{ x: (x(lowMax) + x(highMin)) / 2, text: `${(highMin - lowMax).toFixed(2)}°C gap` }]
+        : [];
+    annotations.selectAll("text").data(noteData).join("text")
+      .attr("x", d => d.x).attr("y", 18).attr("text-anchor", "middle")
+      .text(d => d.text);
     groups.each(function(pathway, index) {
       const group = d3.select(this);
-      const middle = 40 + index * 55;
-      group.select("text").attr("x", 0).attr("y", middle - 20);
+      const middle = 50 + index * 62;
+      group.select("text").attr("x", 0).attr("y", middle - 26);
       group.select("line").attr("x1", x(0)).attr("x2", x(8)).attr("y1", middle).attr("y2", middle);
       const models = d3.sort(byPeriod.get(period).get(pathway.id), d => d.warming, d => d.model);
+      const extremeModel = index === 0 ? models.at(-1)?.model : index === 2 ? models[0]?.model : null;
+      const marked = d => next >= 2 && d.model === extremeModel;
       const radius = width < 380 ? 2 : 2.7;
       // Stack nearby temperatures vertically while preserving their exact x positions.
       const placed = [];
       for (const model of models) {
         const cx = x(model.warming);
+        const dotRadius = marked(model) ? 4.5 : radius;
         let lane = 0;
         let cy = middle;
-        while (placed.some(dot => Math.hypot(cx - dot.cx, cy - dot.cy) < radius * 2 + 0.3)) {
+        while (placed.some(dot => Math.hypot(cx - dot.cx, cy - dot.cy) < dotRadius + dot.r + 0.5)) {
           lane++;
-          cy = middle + Math.ceil(lane / 2) * (lane % 2 ? -1 : 1) * (radius * 2 + 0.4);
+          cy = middle + Math.ceil(lane / 2) * (lane % 2 ? -1 : 1) * (radius * 2 + 0.6);
         }
-        placed.push({ ...model, cx, cy });
+        placed.push({ ...model, cx, cy, r: dotRadius });
       }
-      const extreme = index === 0 ? models.at(-1) : index === 2 ? models[0] : null;
-      const marked = d => next >= 2 && d.model === extreme?.model;
       const dots = group.selectAll("circle").data(placed, d => d.model).join("circle")
+        .attr("class", d => marked(d) ? "story-dot is-marked" : "story-dot")
+        .attr("tabindex", 0)
+        .attr("aria-label", d => `${d.model}, ${pathway.label}, ${d.warming.toFixed(2)}°C`)
         .attr("fill", `var(--${pathway.className})`)
-        .attr("stroke", d => marked(d) ? "var(--ink)" : "none")
-        .attr("stroke-width", 1.6).attr("r", d => marked(d) ? 4.5 : radius);
+        .attr("r", d => d.r)
+        .on("pointerenter", (_, d) => {
+          hoveredModel = d.model;
+          updateInspection();
+        })
+        .on("focus", (_, d) => {
+          hoveredModel = d.model;
+          updateInspection();
+        })
+        .on("blur", () => {
+          hoveredModel = null;
+          updateInspection();
+        })
+        .on("click", (event, d) => {
+          event.stopPropagation();
+          pinnedModel = pinnedModel === d.model ? null : d.model;
+          updateInspection();
+        });
       dots.filter(marked).raise();
       dots.interrupt();
       const moving = animate ? dots.transition().duration(650).ease(d3.easeCubicInOut) : dots;
       moving.attr("cx", d => d.cx).attr("cy", d => d.cy);
     });
+    updateInspection();
   }
 
   render();
@@ -225,9 +308,14 @@ async function start() {
     let selectedPeriod;
     let threshold;
 
+    function selectDecade(index) {
+      decade.value = index;
+      update();
+    }
+
     function renderChart() {
       const width = chart.clientWidth;
-      if (width > 0) drawChart(width, decades, series, selectedPeriod, threshold);
+      if (width > 0) drawChart(width, decades, series, selectedPeriod, threshold, selectDecade);
     }
 
     function update() {

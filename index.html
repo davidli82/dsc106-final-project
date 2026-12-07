@@ -58,16 +58,17 @@
         <figcaption>
           <span class="story-period" id="story-period"></span>
           <h2>Three futures, 40 models each</h2>
-          <p>Each row shows the same 40 models. A dot’s position shows its ten-year average warming relative to 1850–1900. Orange dashes mark the <a href="#heat-frequency">2°C and 4°C benchmarks</a>.</p>
+          <p>Each row tracks the same 40 climate models under one emissions pathway. A dot’s spread across a row shows how much models can disagree—even with identical emissions. Orange dashes mark <a href="#heat-frequency">2°C and 4°C</a>, where rare heat reaches 5.6 and 9.4 years a decade.</p>
         </figcaption>
         <div id="model-strips"></div>
+        <p class="story-inspect" id="story-inspect" aria-live="polite">Hover or tap any dot to trace one model across all three pathways.</p>
         <a href="#explore">Explore all eight decades</a>
       </figure>
       <div class="story-steps">
-        <article data-decade="0"><h3>A shared starting point</h3><p>In 2021–2030, the median sits near 1.5°C on all three pathways. Scroll to see whether their ranges still overlap by the end of the century.</p></article>
-        <article data-decade="3"><h3>The medians start to separate</h3><p>By 2051–2060, the high-emissions median is 2.83°C and the low-emissions median is 1.99°C. Individual projections still overlap across those pathways.</p></article>
-        <article data-decade="6"><h3>Two dots meet at 3.01°C</h3><p>Watch the marked dots. The warmest low-emissions model and the coolest high-emissions model now land at exactly the same temperature in the dataset.</p></article>
-        <article data-decade="7"><h3>A gap opens</h3><p>The marked dots pull apart. Even the coolest high-emissions result is now 0.37°C warmer than the warmest low-emissions result. Along the intermediate pathway, models still fall on both sides of 3°C.</p></article>
+        <article data-decade="0"><h3>Model disagreement outweighs emissions at first</h3><p>In 2021–2030, all three pathways start with a median near 1.5°C, yet individual models span about 1.4°C from coolest to warmest. With near-term warming largely locked in, there is no gap between pathways yet.</p></article>
+        <article data-decade="3"><h3>Pathways diverge while models still overlap</h3><p>By 2051–2060, high emissions reach a 2.83°C median while low emissions slow to 1.99°C, near 5.6 extreme-heat years a decade. Still, the two rows overlap: the warmest low-emissions models run hotter than the coolest high-emissions ones.</p></article>
+        <article data-decade="6"><h3>The overlap ends at 3.01°C</h3><p>Watch the outlined dots. Low emissions level off, peaking at 3.01°C in KACE-1-0-G, just as the coolest high-emissions model, CAMS-CSM1-0, reaches that exact mark. Meanwhile, 26 of 40 high-emissions models have already passed 4°C, pushing once-a-decade heat to nearly every year.</p></article>
+        <article data-decade="7"><h3>Emissions overtake every model difference</h3><p>By 2091–2100, a clear 0.37°C gap opens between 2.93°C and 3.30°C. Even the coolest high-emissions model finishes warmer than the warmest low-emissions one. That separation means extreme heat by century’s end depends more on emissions choices than on any disagreement between models.</p></article>
       </div>
     </section>
 
@@ -81,7 +82,7 @@
         <div class="chart-area">
           <div class="chart-heading">
             <h3>Median global warming</h3>
-            <p>Each line shows the median of 40 projections, in °C above each model’s 1850–1900 average.</p>
+            <p>Each line shows the median of 40 models in °C above 1850–1900. Click any decade on the chart or drag the slider to compare counts.</p>
           </div>
           <div id="chart" class="chart"></div>
         </div>
@@ -116,8 +117,8 @@
     </section>
 
     <section class="takeaway" aria-labelledby="takeaway-title">
-      <h2 id="takeaway-title">Lower emissions mean less exposure to extreme heat.</h2>
-      <p>In 2091–2100, the low-emissions pathway has a median warming of 2.0°C. Under high emissions it reaches 5.2°C. Every high-emissions projection is warmer than every low-emissions projection in this group. That difference matters because historically rare heat becomes more frequent as global temperature rises.</p>
+      <h2 id="takeaway-title">By 2100, emissions matter more than model uncertainty.</h2>
+      <p>In 2091–2100, low emissions level off at a 2.0°C median (5.6 extreme-heat years per decade), while high emissions reach 5.2°C—with every high-emissions model warmer than every low-emissions model. Following the same 40 models across pathways makes that split clear: whether rare heat happens half the time or nearly every year depends on emissions, not on how climate models are built.</p>
     </section>
 
     <section id="methods" class="text-section" aria-labelledby="methods-title">
