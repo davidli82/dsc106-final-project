@@ -64,6 +64,8 @@ p + p { margin-top: .8rem; }
 .intro-copy { max-width: 34rem; font-size: clamp(1rem, 1.7vw, 1.12rem); }
 .intro-copy h1 + p { margin-top: 1.25rem; max-width: 35ch; }
 .byline { color: #e7d8cc; font-size: .875rem; }
+.intro a { color: #ffb888; white-space: nowrap; }
+.intro a:hover { color: #fff7ed; }
 .intro-example {
   align-self: end;
   justify-self: end;
